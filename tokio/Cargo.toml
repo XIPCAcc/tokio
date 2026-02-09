@@ -41,6 +41,9 @@ full = [
   "time",
 ]
 
+# User-level interrupts support
+uintr = []
+
 fs = []
 io-util = ["bytes"]
 # stdin, stdout, stderr

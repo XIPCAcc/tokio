@@ -15,6 +15,13 @@ use crate::runtime::driver;
 use crate::runtime::io::registration_set;
 use crate::runtime::io::{IoDriverMetrics, RegistrationSet, ScheduledIo};
 
+// UINTR 相关功能
+#[cfg(feature = "uintr")]
+extern "C" {
+    fn check_uintr_pending() -> bool;
+    fn process_uintr_wakers() -> u32;
+}
+
 use mio::event::Source;
 use std::fmt;
 use std::io;
@@ -110,6 +117,7 @@ fn _assert_kinds() {
 }
 
 // ===== impl Driver =====
+static I: std::sync::Mutex<u32> = std::sync::Mutex::new(0);
 
 impl Driver {
     /// Creates a new event loop, returning any error that happened during the
@@ -236,6 +244,25 @@ impl Driver {
         }
 
         handle.metrics.incr_ready_count_by(ready_count);
+
+        // 检查并处理用户态中断
+        #[cfg(feature = "uintr")]
+        {   
+            // println!("turn: true");
+            unsafe {
+                if check_uintr_pending() {
+                    // let mut i = I.lock().unwrap();
+                    // *i += 1;
+                    // println!("check_uintr_pending: {}", *i);
+                    let waker_count = process_uintr_wakers();
+                    // if waker_count > 0 {
+                    //     handle.unpark();
+                    //     #[cfg(not(target_os = "wasi"))]
+                    //     let _ = handle.waker.wake();
+                    // } 
+                }
+            }
+        }
     }
 }
 

@@ -20,6 +20,7 @@ use crate::runtime::io::{IoDriverMetrics, RegistrationSet, ScheduledIo};
 extern "C" {
     fn check_uintr_pending() -> bool;
     fn process_uintr_wakers() -> u32;
+    fn uintr_wait(flags: i32) -> bool;
 }
 
 use mio::event::Source;
@@ -193,16 +194,16 @@ impl Driver {
 
         // Block waiting for an event to happen, peeling out how many events
         // happened.
-        match self.poll.poll(events, max_wait) {
-            Ok(()) => {}
-            Err(ref e) if e.kind() == io::ErrorKind::Interrupted => {}
-            #[cfg(target_os = "wasi")]
-            Err(e) if e.kind() == io::ErrorKind::InvalidInput => {
-                // In case of wasm32_wasi this error happens, when trying to poll without subscriptions
-                // just return from the park, as there would be nothing, which wakes us up.
-            }
-            Err(e) => panic!("unexpected error when polling the I/O driver: {e:?}"),
-        }
+        // match self.poll.poll(events, max_wait) {
+        //     Ok(()) => {}
+        //     Err(ref e) if e.kind() == io::ErrorKind::Interrupted => {}
+        //     #[cfg(target_os = "wasi")]
+        //     Err(e) if e.kind() == io::ErrorKind::InvalidInput => {
+        //         // In case of wasm32_wasi this error happens, when trying to poll without subscriptions
+        //         // just return from the park, as there would be nothing, which wakes us up.
+        //     }
+        //     Err(e) => panic!("unexpected error when polling the I/O driver: {e:?}"),
+        // }
 
         // Process all the events that came in, dispatching appropriately
         let mut ready_count = 0;
@@ -260,6 +261,9 @@ impl Driver {
                     //     #[cfg(not(target_os = "wasi"))]
                     //     let _ = handle.waker.wake();
                     // } 
+                } else if uintr_wait(0) {
+                    // println!("turn: false");
+                    let waker_count = process_uintr_wakers();
                 }
             }
         }

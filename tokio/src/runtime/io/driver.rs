@@ -20,7 +20,7 @@ use crate::runtime::io::{IoDriverMetrics, RegistrationSet, ScheduledIo};
 extern "C" {
     fn check_uintr_pending() -> bool;
     fn process_uintr_wakers() -> u32;
-    fn uintr_wait(flags: i32) -> bool;
+    fn uintr_wait(usec: i64, flags: i32) -> bool;
 }
 
 use mio::event::Source;
@@ -261,9 +261,12 @@ impl Driver {
                     //     #[cfg(not(target_os = "wasi"))]
                     //     let _ = handle.waker.wake();
                     // } 
-                } else if uintr_wait(0) {
-                    // println!("turn: false");
-                    let waker_count = process_uintr_wakers();
+                } else  {
+                    let ret = uintr_wait(10000, 0);
+                    // println!("turn: false, ret: {}", ret);
+                    if check_uintr_pending() {
+                        let waker_count = process_uintr_wakers();
+                    }
                 }
             }
         }
